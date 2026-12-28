@@ -16,7 +16,8 @@ let rows = 20, cell = 20, offX = 0, offY = 0;
 let player = '', special = false;
 let state = 'menu';
 let snake, tail, dir, turns, food, rocks, eaten, score;
-let lastStep = 0;
+let lastStep = 0, lastFrame = 0;
+let mine = null;
 let W = 0, H = 0;
 let ripples = [];
 
@@ -151,6 +152,25 @@ function renderList(list, top, mine) {
   }));
 }
 
+function showScores() {
+  const online = Online.ready;
+  const top = online ? Online.top() : loadTop();
+  const isMine = (t) => mine && (online ? t.id === mine.id : t.name === mine.name && t.score === mine.score);
+  const marked = top.find(isMine);
+  renderList($('top'), top.slice(0, 5), marked);
+  renderList($('all'), top, marked);
+  $('empty').hidden = top.length > 0;
+}
+
+function announce(record) {
+  showScores();
+  if (!record || record.id === mine?.id) return;
+  $('toast').textContent = `🏆 Nuevo récord: ${record.name} con ${record.score}`;
+  $('toast').hidden = false;
+  clearTimeout(announce.timer);
+  announce.timer = setTimeout(() => { $('toast').hidden = true; }, 3500);
+}
+
 function end(won) {
   state = 'over';
   const entry = { name: player, score };
@@ -164,7 +184,14 @@ function end(won) {
 
   $('message').textContent = special || won ? WIN_MESSAGE : '¡Perdiste!';
   $('final').textContent = score;
-  renderList($('top'), top.slice(0, 5), entry);
+  mine = entry;
+  showScores();
+  if (score > 0) {
+    Online.send(player, score).then((id) => {
+      entry.id = id;
+      showScores();
+    });
+  }
   if (special || won) Sound.win();
   else Sound.lose();
   $('hint').hidden = true;
@@ -197,7 +224,8 @@ function drawSnake(t, px, py) {
   const cells = [front, ...path, slide(near(tail, last), last)];
   const points = cells.map((c) => ({ x: px(c.x), y: py(c.y) }));
   const head = points[0];
-  const fx = first.x - snake[1].x, fy = first.y - snake[1].y;
+  const look = turns[0] || { x: first.x - snake[1].x, y: first.y - snake[1].y };
+  const fx = look.x, fy = look.y;
   const copies = (values, size) => {
     const from = -Math.floor((Math.max(...values) + 1) / size);
     const to = -Math.floor(Math.min(...values) / size);
@@ -266,7 +294,10 @@ function wave(x, y, now) {
 }
 
 function draw(now) {
+  const elapsed = Math.min(50, now - lastFrame);
+  lastFrame = now;
   if (state === 'playing') {
+    if (turns.length) lastStep -= elapsed * 3;
     const ms = stepMs();
     if (now - lastStep >= ms) {
       lastStep = now - lastStep > ms * 2 ? now : lastStep + ms;
@@ -318,7 +349,7 @@ addEventListener('pointerdown', (e) => {
 addEventListener('pointermove', (e) => {
   if (!touch) return;
   const dx = e.clientX - touch.x, dy = e.clientY - touch.y;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 16) return;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
   if (Math.abs(dx) > Math.abs(dy)) steer(Math.sign(dx), 0);
   else steer(0, Math.sign(dy));
   touch = { x: e.clientX, y: e.clientY };
@@ -367,9 +398,7 @@ let cameFrom = 'start';
 for (const button of document.querySelectorAll('.show-scores')) {
   button.addEventListener('click', () => {
     cameFrom = button.closest('.panel').id;
-    const top = loadTop();
-    renderList($('all'), top);
-    $('empty').hidden = top.length > 0;
+    showScores();
     $(cameFrom).hidden = true;
     $('scores').hidden = false;
   });
@@ -401,4 +430,5 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 
 resize();
 reset();
+Online.listen(announce);
 requestAnimationFrame(draw);

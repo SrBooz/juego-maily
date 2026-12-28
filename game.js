@@ -96,14 +96,21 @@ function steer(x, y) {
 
 function step() {
   dir = turns.shift() || dir;
-  const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+  const x = snake[0].x + dir.x, y = snake[0].y + dir.y;
+  const head = { x: (x + COLS) % COLS, y: (y + rows) % rows };
+  const crossed = head.x !== x || head.y !== y;
   const grows = food && same(head, food);
   const body = grows ? snake : snake.slice(0, -1);
-  if (head.x < 0 || head.y < 0 || head.x >= COLS || head.y >= rows ||
-      body.some((s) => same(s, head)) || rocks.some((r) => same(r, head))) {
+  if (body.some((s) => same(s, head)) || rocks.some((r) => same(r, head))) {
     return end(false);
   }
   snake.unshift(head);
+  if (crossed && special) {
+    score += 40;
+    $('score').textContent = score;
+    ripple(offX + (head.x + .5) * cell, offY + (head.y + .5) * cell);
+    Sound.eat(eaten + 1);
+  }
   tail = snake[snake.length - 1];
   if (grows) {
     eaten++;
@@ -177,42 +184,70 @@ function dot(x, y, r, color) {
 }
 
 function drawSnake(t, px, py) {
-  const slide = (from, to) => ({ x: px(from.x + (to.x - from.x) * t), y: py(from.y + (to.y - from.y) * t) });
-  const head = slide(snake[1], snake[0]);
-  const points = [
-    head,
-    ...snake.slice(1).map((s) => ({ x: px(s.x), y: py(s.y) })),
-    slide(tail, snake[snake.length - 1]),
-  ];
+  const near = (p, ref) => ({
+    x: p.x - COLS * Math.round((p.x - ref.x) / COLS),
+    y: p.y - rows * Math.round((p.y - ref.y) / rows),
+  });
+  const slide = (from, to) => ({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t });
+  const path = [snake[1]];
+  for (const s of snake.slice(2)) path.push(near(s, path[path.length - 1]));
+  const first = near(snake[0], snake[1]);
+  const last = path[path.length - 1];
+  const front = slide(snake[1], first);
+  const cells = [front, ...path, slide(near(tail, last), last)];
+  const points = cells.map((c) => ({ x: px(c.x), y: py(c.y) }));
+  const head = points[0];
+  const fx = first.x - snake[1].x, fy = first.y - snake[1].y;
+  const copies = (values, size) => {
+    const from = -Math.floor((Math.max(...values) + 1) / size);
+    const to = -Math.floor(Math.min(...values) / size);
+    return Array.from({ length: to - from + 1 }, (_, i) => (from + i) * size * cell);
+  };
   const toward = (p, q, d) => {
     const len = Math.hypot(q.x - p.x, q.y - p.y);
     return len ? { x: p.x + (q.x - p.x) * d / len, y: p.y + (q.y - p.y) * d / len } : p;
   };
 
-  ctx.strokeStyle = '#f2f2f4';
-  ctx.lineWidth = cell * .78;
-  ctx.lineCap = ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.moveTo(head.x, head.y);
-  for (let i = 1; i < points.length - 1; i++) {
-    const p = points[i], prev = points[i - 1], next = points[i + 1];
-    const d = Math.min(cell * .5,
-      Math.hypot(p.x - prev.x, p.y - prev.y), Math.hypot(p.x - next.x, p.y - next.y));
-    const a = toward(p, prev, d), b = toward(p, next, d);
-    ctx.lineTo(a.x, a.y);
-    ctx.quadraticCurveTo(p.x, p.y, b.x, b.y);
-  }
-  const end = points[points.length - 1];
-  ctx.lineTo(end.x, end.y);
-  ctx.stroke();
-  ctx.lineWidth = 1;
+  const paint = () => {
+    ctx.strokeStyle = '#f2f2f4';
+    ctx.lineWidth = cell * .78;
+    ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(head.x, head.y);
+    for (let i = 1; i < points.length - 1; i++) {
+      const p = points[i], prev = points[i - 1], next = points[i + 1];
+      const d = Math.min(cell * .5,
+        Math.hypot(p.x - prev.x, p.y - prev.y), Math.hypot(p.x - next.x, p.y - next.y));
+      const a = toward(p, prev, d), b = toward(p, next, d);
+      ctx.lineTo(a.x, a.y);
+      ctx.quadraticCurveTo(p.x, p.y, b.x, b.y);
+    }
+    const end = points[points.length - 1];
+    ctx.lineTo(end.x, end.y);
+    ctx.stroke();
+    ctx.lineWidth = 1;
 
-  dot(head.x, head.y, cell * .5, '#fff');
-  const fx = snake[0].x - snake[1].x, fy = snake[0].y - snake[1].y;
-  for (const side of [-1, 1]) {
-    dot(head.x + (fx * .12 - fy * .2 * side) * cell, head.y + (fy * .12 + fx * .2 * side) * cell,
-      cell * .09, '#0d0d0f');
+    dot(head.x, head.y, cell * .5, '#fff');
+    const fx = snake[0].x - snake[1].x, fy = snake[0].y - snake[1].y;
+    for (const side of [-1, 1]) {
+      dot(head.x + (fx * .12 - fy * .2 * side) * cell, head.y + (fy * .12 + fx * .2 * side) * cell,
+        cell * .09, '#0d0d0f');
+    }
+  };
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(offX, offY, cell * COLS, cell * rows);
+  ctx.clip();
+  for (const dx of copies(cells.map((c) => c.x), COLS)) {
+    for (const dy of copies(cells.map((c) => c.y), rows)) {
+      ctx.save();
+      ctx.translate(dx, dy);
+      paint();
+      ctx.restore();
+    }
   }
+  ctx.restore();
 }
 
 function wave(x, y, now) {

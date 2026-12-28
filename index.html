@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Juego de Maily | Desarrollado por: El novio de Maily</title>
+<meta name="theme-color" content="#0d0d0f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Juego de Maily">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <button id="mute" type="button" aria-label="Sonido"></button>
+  <h1>Juego de Maily</h1>
+  <p>Desarrollado por: El novio de Maily</p>
+  <div id="hud" hidden><span id="player"></span><span>Puntos: <b id="score">0</b></span></div>
+</header>
+
+<main>
+  <canvas id="board"></canvas>
+
+  <form id="start" class="panel">
+    <label for="name">¿Cómo te llamas?</label>
+    <input id="name" maxlength="14" autocomplete="off" autocorrect="off" placeholder="Tu nombre" required>
+    <button>Jugar</button>
+    <button type="button" class="second show-scores">Ver marcadores</button>
+    <small id="install" hidden>Para instalarlo en tu iPhone: abre en Safari, toca <b>Compartir</b> y luego <b>Agregar a pantalla de inicio</b>.</small>
+  </form>
+
+  <section id="over" class="panel" hidden>
+    <h2 id="message"></h2>
+    <p>Tu puntuación: <b id="final"></b></p>
+    <h3>Los 5 mejores</h3>
+    <ol id="top"></ol>
+    <button id="again">Volver a jugar</button>
+    <button type="button" class="second show-scores">Ver marcadores</button>
+    <button id="change" class="link">Cambiar nombre</button>
+  </section>
+
+  <section id="scores" class="panel" hidden>
+    <h2>Marcadores</h2>
+    <h3>Los 10 mejores</h3>
+    <ol id="all"></ol>
+    <p id="empty">Todavía no hay puntuaciones.</p>
+    <button id="back" type="button">Volver</button>
+  </section>
+
+  <p id="hint" hidden>Desliza el dedo para empezar</p>
+</main>
+<script src="sound.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
